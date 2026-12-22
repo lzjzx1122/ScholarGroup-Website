@@ -1,0 +1,33 @@
+{$SITE_ADDRESS::80} {
+	# Allow large paper PDF uploads (up to 60MB)
+	request_body {
+		max_size 60MB
+	}
+
+	# Self-hosted @imgly/background-removal model & WASM assets
+	handle_path /imgly/* {
+		encode gzip zstd
+		root * /srv/imgly
+		header Cache-Control "public, max-age=31536000, immutable"
+		header Access-Control-Allow-Origin "*"
+		file_server
+	}
+
+	# Serve uploaded avatars directly via Caddy so HEAD/GET always return accurate Content-Length
+	# (required by Aliyun Aidge ImageMatting metadata probe)
+	handle_path /api/uploads/avatars/* {
+		root * /srv/uploads/avatars
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		encode gzip zstd
+		reverse_proxy web:3000 {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+}

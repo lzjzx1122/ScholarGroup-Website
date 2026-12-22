@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cicg-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cicg_web}
+      POSTGRES_USER: ${POSTGRES_USER:-cicg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - ${DATA_DIR:-/data/cicg-web}/postgres:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cicg} -d ${POSTGRES_DB:-cicg_web}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cicg_net
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cicg-web:latest
+    container_name: cicg-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cicg}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cicg_web}?schema=public
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      UPLOAD_DIR: /app/uploads
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@cicg.lab}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-实验室管理员}
+    volumes:
+      - ${DATA_DIR:-/data/cicg-web}/uploads:/app/uploads
+    mem_limit: 1024m
+    networks:
+      - cicg_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: cicg-caddy
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-/data/cicg-web}/imgly:/srv/imgly:ro
+      - ${DATA_DIR:-/data/cicg-web}/uploads:/srv/uploads:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 128m
+    networks:
+      - cicg_net
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  cicg_net:
+    driver: bridge

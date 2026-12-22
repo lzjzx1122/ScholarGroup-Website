@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum MemberCategory {
+  FACULTY
+  PHD
+  MASTER
+  UNDERGRAD
+  ALUMNI
+  VISITING
+}
+
+enum VenueType {
+  CONFERENCE
+  JOURNAL
+  PREPRINT
+  THESIS
+  BOOK
+}
+
+enum NewsCategory {
+  NEWS
+  AWARD
+  RECRUITMENT
+  EVENT
+}
+
+enum ContentStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  role          UserRole @default(MEMBER)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+  member   Member?
+
+  submittedPublications Publication[] @relation("PublicationSubmitter")
+  reviewedPublications  Publication[] @relation("PublicationReviewer")
+  submittedNews         News[]               @relation("NewsSubmitter")
+  reviewedNews          News[]               @relation("NewsReviewer")
+  createdInvites        InviteToken[]        @relation("InviteCreator")
+  passwordResets        PasswordResetToken[] @relation("PasswordResetTarget")
+  createdPasswordResets PasswordResetToken[] @relation("PasswordResetCreator")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model InviteToken {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  email       String
+  role        UserRole  @default(MEMBER)
+  memberId    String?
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  createdBy User    @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  member    Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  userId      String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  user      User @relation("PasswordResetTarget", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User @relation("PasswordResetCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Member {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  name           String
+  englishName    String?
+  category       MemberCategory @default(MASTER)
+  title          String?
+  affiliation    String?
+  enrollYear     Int?
+  graduationYear Int?
+  destination    String?
+  researchAreas  String[]       @default([])
+  email          String?
+  homepage       String?
+  googleScholar  String?
+  github         String?
+  orcid           String?
+  avatarUrl       String?
+  avatarCutoutUrl String?
+  showInHero      Boolean        @default(true)
+  bio             String?
+  sortOrder        Int            @default(100)
+  isVisible        Boolean        @default(true)
+  profileCompleted Boolean        @default(true)
+  userId           String?        @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user         User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  publications PublicationAuthor[]
+  invites      InviteToken[]
+
+  @@index([category, sortOrder])
+}
+
+model Publication {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  title                  String
+  authorsText            String
+  authorsWithAffiliation String?
+  venue                  String
+  venueShort             String?
+  venueType              VenueType     @default(CONFERENCE)
+  year                   Int
+  publishedDate          String?
+  conferenceDate         String?
+  conferenceLocation     String?
+  conferenceCountry      String?
+  volume                 String?
+  issue                  String?
+  pages                  String?
+  ccfRank                String?
+  tags          String[]      @default([])
+  abstract      String?
+  doi           String?
+  arxivId       String?
+  pdfPath       String?
+  codeUrl       String?
+  projectUrl    String?
+  bibtex        String?
+  fundingGrants String[]      @default([])
+  featured      Boolean       @default(false)
+  status        ContentStatus @default(DRAFT)
+  reviewNote    String?
+  submittedById String?
+  reviewedById  String?
+  publishedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  submittedBy User?               @relation("PublicationSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy  User?               @relation("PublicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  authors     PublicationAuthor[]
+
+  @@index([status, year])
+  @@index([year])
+}
+
+model PublicationAuthor {
+  publicationId   String
+  memberId        String
+  authorOrder     Int     @default(1)
+  isCoFirst       Boolean @default(false)
+  isCorresponding Boolean @default(false)
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  member      Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([publicationId, memberId])
+  @@index([memberId])
+}
+
+model News {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  title         String
+  summary       String?
+  coverUrl      String?
+  contentJson   Json?
+  contentHtml   String        @default("")
+  category      NewsCategory  @default(NEWS)
+  isPinned      Boolean       @default(false)
+  status        ContentStatus @default(DRAFT)
+  reviewNote    String?
+  submittedById String?
+  reviewedById  String?
+  publishedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  submittedBy User? @relation("NewsSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy  User? @relation("NewsReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+}
+
+model LabSetting {
+  id               String   @id @default("default")
+  labName          String   @default("司辰")
+  labEnglishName   String   @default("Cloud and Intelligence Computing Group")
+  siteTitle        String?
+  logoUrl          String?
+  memberGradeOrder String   @default("ASC")
+  tagline          String   @default("专注前沿智能计算与创新研究")
+  aboutText        String   @default("")
+  researchTopics   String[] @default([])
+  recruitmentText  String   @default("")
+  contactEmail     String?
+  address          String?
+  smtpHost         String?
+  smtpPort         Int?
+  smtpSecure       Boolean  @default(true)
+  smtpUser         String?
+  smtpPass              String?
+  smtpFrom              String?
+  aliyunAidgeApiKey     String?
+  aliyunAidgeEndpoint   String?
+  aliyunAccessKeyId     String?
+  aliyunAccessKeySecret String?
+  updatedAt             DateTime @updatedAt
+}
