@@ -18,7 +18,7 @@ export function Footer({
   return (
     <footer className="mt-auto border-t border-brand-800 bg-brand-950 text-slate-300">
       <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
@@ -26,7 +26,7 @@ export function Footer({
                 <img
                   src={logoUrl}
                   alt={labName}
-                  className="h-9 w-auto max-w-[160px] shrink-0 rounded-sm object-contain"
+                  className="h-9 w-auto max-w-[160px] shrink-0 object-contain mix-blend-lighten"
                 />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded border border-gold-500/30 bg-brand-800 font-serif text-lg font-semibold italic text-gold-100">

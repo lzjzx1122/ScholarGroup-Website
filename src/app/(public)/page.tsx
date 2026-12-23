@@ -65,13 +65,13 @@ export default async function HomePage() {
       <section className="hero-navy-surface relative overflow-hidden border-b border-brand-800 text-white">
         <div className="hero-navy-grid pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <div className="relative mx-auto max-w-[1440px] px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-[72px]">
           <HeroPortraitWall portraits={heroPortraits} />
 
           <div
             className={
               hasHeroWall
-                ? "relative z-10 lg:max-w-[49%]"
+                ? "relative z-10 lg:max-w-[40%] xl:max-w-[39%]"
                 : "relative z-10 max-w-3xl"
             }
           >
@@ -87,7 +87,7 @@ export default async function HomePage() {
                 <img
                   src={setting.logoUrl}
                   alt={setting.labName || "司辰"}
-                  className="h-12 w-auto max-w-[220px] shrink-0 rounded-sm object-contain sm:h-14 sm:max-w-[260px] lg:h-[60px] lg:max-w-[280px]"
+                  className="h-12 w-auto max-w-[220px] shrink-0 object-contain mix-blend-lighten sm:h-14 sm:max-w-[260px] lg:h-[60px] lg:max-w-[280px]"
                 />
               )}
               <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.12]">
@@ -105,7 +105,7 @@ export default async function HomePage() {
               </p>
             )}
 
-            <div className="mt-9 flex flex-wrap items-center gap-3.5">
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
               <Link
                 href="/publications"
                 className="inline-flex items-center gap-2 rounded bg-paper px-5 py-2.5 text-sm font-semibold text-brand-900 transition hover:bg-white"
@@ -123,7 +123,7 @@ export default async function HomePage() {
 
             {/* Key Lab Metrics */}
             <div
-              className={`mt-12 grid gap-6 border-t border-white/15 pt-6 ${
+              className={`mt-9 grid gap-6 border-t border-white/15 pt-5 ${
                 hasTopics ? "max-w-md grid-cols-3" : "max-w-xs grid-cols-2"
               }`}
             >
@@ -156,7 +156,7 @@ export default async function HomePage() {
 
       {/* === 01 / RESEARCH AREAS === */}
       {topics.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -192,7 +192,7 @@ export default async function HomePage() {
 
       {/* === 02 / SELECTED PUBLICATIONS === */}
       <section className="border-y border-paper-border bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -266,7 +266,7 @@ export default async function HomePage() {
       </section>
 
       {/* === 03 / LATEST NEWS === */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -333,7 +333,7 @@ export default async function HomePage() {
 
       {/* === 04 / JOIN US === */}
       {setting?.recruitmentText && (
-        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+        <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
           <div className="hero-navy-surface relative overflow-hidden rounded-lg border border-brand-700 px-8 py-12 text-white sm:px-12 sm:py-14">
             <div className="hero-navy-grid pointer-events-none absolute inset-0" />
             <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">

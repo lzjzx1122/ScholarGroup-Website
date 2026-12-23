@@ -14,7 +14,7 @@ export default async function NewsListPage() {
   const [leadItem, ...restItems] = items;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-8">
       <header className="border-b border-paper-border pb-8">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-gold-600">
           News &amp; Announcements

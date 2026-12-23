@@ -23,29 +23,51 @@ function gcd(a: number, b: number): number {
 }
 
 /**
- * Build one seamless half-track for a given row.
- * When there are >= 16 portraits, partition round-robin across the 4 rows so every
- * person appears in exactly one row (eliminating vertical duplicate faces).
+ * Deterministic 32-bit FNV-1a hash so portrait shuffling is completely random-looking
+ * across faculty/students/grades while remaining 100% SSR & hydration consistent.
  */
-function buildRowItems(portraits: HeroPortrait[], rowIndex: number): HeroPortrait[] {
-  const count = portraits.length;
+function hashPortraitId(id: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function stableShuffle(portraits: HeroPortrait[]): HeroPortrait[] {
+  return [...portraits].sort((a, b) => {
+    const diff = hashPortraitId(a.id) - hashPortraitId(b.id);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Build one seamless half-track for a given row.
+ * Portraits are deterministically shuffled across all members and then partitioned
+ * round-robin into 4 balanced rows (row counts always differ by at most 1 even as
+ * new members are added later).
+ */
+function buildRowItems(shuffledPortraits: HeroPortrait[], rowIndex: number): HeroPortrait[] {
+  const count = shuffledPortraits.length;
   if (count === 0) return [];
 
   let rowPool: HeroPortrait[];
   if (count >= 16) {
-    rowPool = portraits.filter((_, idx) => idx % 4 === rowIndex);
+    rowPool = shuffledPortraits.filter((_, idx) => idx % 4 === rowIndex);
   } else {
     const preferredStride = [1, 3, 5, 7][rowIndex % 4];
-    const step = count > preferredStride && gcd(count, preferredStride) === 1 ? preferredStride : 1;
+    const step =
+      count > preferredStride && gcd(count, preferredStride) === 1 ? preferredStride : 1;
     const offset = (rowIndex * Math.max(1, Math.ceil(count / 4))) % count;
     rowPool = [];
     for (let i = 0; i < count; i++) {
-      rowPool.push(portraits[(offset + i * step) % count]);
+      rowPool.push(shuffledPortraits[(offset + i * step) % count]);
     }
   }
 
-  // Ensure each half-track has at least 8 portrait slots to seamlessly fill the wall width
-  const minSlots = 8;
+  // Ensure each half-track has >= 10 slots (~980px) so an 8-portrait viewport loops seamlessly
+  const minSlots = 10;
   const filled: HeroPortrait[] = [];
   while (filled.length < minSlots) {
     filled.push(...rowPool);
@@ -58,9 +80,11 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
     return null;
   }
 
+  const shuffled = stableShuffle(portraits);
+
   return (
     <div
-      className="hidden lg:block pointer-events-none absolute inset-y-0 right-4 sm:right-6 w-[51%] xl:w-[52%] overflow-hidden select-none"
+      className="hidden lg:block pointer-events-none absolute inset-y-0 right-4 sm:right-6 lg:right-8 w-[56%] xl:w-[59%] overflow-hidden select-none"
       aria-hidden="true"
     >
       {/* Subtle ambient glow behind portraits */}
@@ -69,7 +93,7 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
       <div className="hero-wall-mask-x h-full w-full">
         <div className="hero-wall-mask-y flex h-full w-full flex-col justify-center gap-1.5 py-2 xl:gap-2">
           {ROW_CONFIGS.map((cfg, rowIdx) => {
-            const halfItems = buildRowItems(portraits, rowIdx);
+            const halfItems = buildRowItems(shuffled, rowIdx);
             const durationSec = Number((halfItems.length * cfg.secPerSlot).toFixed(2));
             const delaySec = Number((-durationSec * cfg.phaseOffset).toFixed(2));
             const trackClass =

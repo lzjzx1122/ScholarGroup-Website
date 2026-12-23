@@ -42,7 +42,7 @@ export default async function MembersPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-8">
       {/* Editorial Masthead */}
       <header className="border-b border-paper-border pb-8">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-gold-600">
@@ -249,7 +249,7 @@ export default async function MembersPage() {
                 <span className="font-mono text-xs text-ink-subtle">{group.length}</span>
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {group.map((m) => {
                   const gradeYear = getMemberGradeYear(m);
                   return (

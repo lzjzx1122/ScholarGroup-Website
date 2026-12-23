@@ -63,19 +63,19 @@
   -webkit-mask-image: linear-gradient(
     to right,
     transparent 0%,
-    rgba(0, 0, 0, 0.45) 8%,
-    #000 18%,
-    #000 82%,
-    rgba(0, 0, 0, 0.45) 92%,
+    rgba(0, 0, 0, 0.45) 6%,
+    #000 13%,
+    #000 87%,
+    rgba(0, 0, 0, 0.45) 94%,
     transparent 100%
   );
   mask-image: linear-gradient(
     to right,
     transparent 0%,
-    rgba(0, 0, 0, 0.45) 8%,
-    #000 18%,
-    #000 82%,
-    rgba(0, 0, 0, 0.45) 92%,
+    rgba(0, 0, 0, 0.45) 6%,
+    #000 13%,
+    #000 87%,
+    rgba(0, 0, 0, 0.45) 94%,
     transparent 100%
   );
 }
