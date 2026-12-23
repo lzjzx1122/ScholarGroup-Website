@@ -65,16 +65,17 @@ export default async function HomePage() {
       <section className="hero-navy-surface relative overflow-hidden border-b border-brand-800 text-white">
         <div className="hero-navy-grid pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto max-w-[1440px] px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-[72px]">
-          <HeroPortraitWall portraits={heroPortraits} />
+        <div className="site-container">
+          <div className="relative">
+            <HeroPortraitWall portraits={heroPortraits} />
 
-          <div
-            className={
-              hasHeroWall
-                ? "relative z-10 lg:max-w-[40%] xl:max-w-[39%]"
-                : "relative z-10 max-w-3xl"
-            }
-          >
+            <div
+              className={
+                hasHeroWall
+                  ? "relative z-10 py-14 sm:py-16 lg:max-w-[40%] lg:py-[72px] xl:max-w-[39%]"
+                  : "relative z-10 max-w-3xl py-14 sm:py-16 lg:py-[72px]"
+              }
+            >
             <div className="inline-flex items-center gap-2.5 border-b border-gold-500/40 pb-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-gold-500" />
               <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-gold-100">
@@ -149,6 +150,7 @@ export default async function HomePage() {
                   </p>
                 </div>
               )}
+              </div>
             </div>
           </div>
         </div>
@@ -156,7 +158,7 @@ export default async function HomePage() {
 
       {/* === 01 / RESEARCH AREAS === */}
       {topics.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
+        <section className="site-container py-16">
           <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -194,7 +196,7 @@ export default async function HomePage() {
 
       {/* === 02 / SELECTED PUBLICATIONS === */}
       <section className="border-y border-paper-border bg-white">
-        <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
+        <div className="site-container py-16">
           <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -268,7 +270,7 @@ export default async function HomePage() {
       </section>
 
       {/* === 03 / LATEST NEWS === */}
-      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
+      <section className="site-container py-16">
         <div className="flex flex-col justify-between gap-4 border-b border-paper-border pb-6 sm:flex-row sm:items-end">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold-600">
@@ -335,7 +337,7 @@ export default async function HomePage() {
 
       {/* === 04 / JOIN US === */}
       {setting?.recruitmentText && (
-        <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
+        <section className="site-container pb-16">
           <div className="hero-navy-surface relative overflow-hidden rounded-lg border border-brand-700 px-8 py-12 text-white sm:px-12 sm:py-14">
             <div className="hero-navy-grid pointer-events-none absolute inset-0" />
             <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">

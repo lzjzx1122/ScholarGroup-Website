@@ -84,7 +84,7 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
 
   return (
     <div
-      className="hidden lg:block pointer-events-none absolute inset-y-0 right-4 sm:right-6 lg:right-8 w-[56%] xl:w-[59%] overflow-hidden select-none"
+      className="hidden lg:block pointer-events-none absolute inset-y-0 right-0 w-[57%] xl:w-[59%] overflow-hidden select-none"
       aria-hidden="true"
     >
       {/* Subtle ambient glow behind portraits */}
@@ -118,7 +118,7 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
                       {halfItems.map((item, itemIdx) => (
                         <div
                           key={`${rowIdx}-${dupIdx}-${item.id}-${itemIdx}`}
-                          className="hero-portrait-item pointer-events-auto relative flex h-28 w-[84px] xl:h-[122px] xl:w-[92px] shrink-0 items-end justify-center"
+                          className="hero-portrait-item pointer-events-auto relative flex h-28 w-[78px] xl:h-[120px] xl:w-[88px] shrink-0 items-end justify-center"
                         >
                           <img
                             src={item.url}

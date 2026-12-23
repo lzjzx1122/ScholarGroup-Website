@@ -11,6 +11,17 @@
   }
 }
 
+/* Fluid responsive page container: comfortable breathing margins on 1280–1440px laptops
+   and generous 1344px content width on 1920px+ desktop displays */
+.site-container {
+  width: 100%;
+  max-width: 1520px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(1.25rem, 6vw, 5.5rem);
+  padding-right: clamp(1.25rem, 6vw, 5.5rem);
+}
+
 .ProseMirror {
   min-height: 240px;
   outline: none;

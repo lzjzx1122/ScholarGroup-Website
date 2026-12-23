@@ -109,7 +109,7 @@ export default async function PublicationsPage({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-8">
+    <div className="site-container py-14">
       {/* Masthead */}
       <header className="border-b border-paper-border pb-8">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-gold-600">
