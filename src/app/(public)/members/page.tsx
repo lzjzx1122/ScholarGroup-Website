@@ -206,7 +206,7 @@ export default async function MembersPage() {
                       <Link
                         key={m.id}
                         href={`/members/${m.slug}`}
-                        className="group grid items-center gap-x-3 gap-y-1 border-b border-r border-paper-border bg-white px-5 py-4 text-sm transition hover:bg-paper/60 sm:grid-cols-[72px_185px_1fr_auto]"
+                        className="group grid items-center gap-x-3 gap-y-1 border-b border-r border-paper-border bg-white px-5 py-4 text-sm transition hover:bg-paper/60 sm:grid-cols-[64px_156px_1fr_auto]"
                       >
                         <span className="whitespace-nowrap font-mono text-xs text-gold-700">
                           {yearBadge}

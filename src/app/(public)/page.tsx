@@ -72,8 +72,8 @@ export default async function HomePage() {
             <div
               className={
                 hasHeroWall
-                  ? "relative z-10 py-14 sm:py-16 lg:max-w-[40%] lg:py-[72px] xl:max-w-[39%]"
-                  : "relative z-10 max-w-3xl py-14 sm:py-16 lg:py-[72px]"
+                  ? "relative z-10 py-12 sm:py-14 lg:max-w-[42%] lg:py-12 min-[1400px]:py-14 2xl:max-w-[41%] 2xl:py-16"
+                  : "relative z-10 max-w-3xl py-12 sm:py-14 lg:py-16"
               }
             >
             <div className="inline-flex items-center gap-2.5 border-b border-gold-500/40 pb-1.5">
@@ -83,15 +83,15 @@ export default async function HomePage() {
               </span>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-4 sm:gap-5">
+            <div className="mt-5 flex flex-wrap items-center gap-4 sm:gap-5">
               {setting?.logoUrl && (
                 <img
                   src={setting.logoUrl}
                   alt={setting.labName || "司辰"}
-                  className="h-12 w-auto max-w-[220px] shrink-0 object-contain mix-blend-lighten sm:h-14 sm:max-w-[260px] lg:h-[60px] lg:max-w-[280px]"
+                  className="h-11 w-auto max-w-[200px] shrink-0 object-contain mix-blend-lighten sm:h-12 sm:max-w-[230px] 2xl:h-[58px] 2xl:max-w-[270px]"
                 />
               )}
-              <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.12]">
+              <h1 className="text-4xl font-bold tracking-tight text-white sm:text-[44px] 2xl:text-[52px] 2xl:leading-[1.12]">
                 {setting?.labName || "司辰"}
               </h1>
             </div>
@@ -124,7 +124,7 @@ export default async function HomePage() {
 
             {/* Key Lab Metrics */}
             <div
-              className={`mt-9 grid gap-6 border-t border-white/15 pt-5 ${
+              className={`mt-7 grid gap-6 border-t border-white/15 pt-5 ${
                 hasTopics ? "max-w-md grid-cols-3" : "max-w-xs grid-cols-2"
               }`}
             >

@@ -11,15 +11,29 @@
   }
 }
 
-/* Fluid responsive page container: comfortable breathing margins on 1280–1440px laptops
-   and generous 1344px content width on 1920px+ desktop displays */
+/* Fluid responsive page container: generous ~11% breathing margins on 1280–1440px laptops
+   and balanced 1240px content width on 1920px+ desktop displays */
 .site-container {
   width: 100%;
-  max-width: 1520px;
+  max-width: 1568px;
   margin-left: auto;
   margin-right: auto;
-  padding-left: clamp(1.25rem, 6vw, 5.5rem);
-  padding-right: clamp(1.25rem, 6vw, 5.5rem);
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .site-container {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-container {
+    padding-left: clamp(4.5rem, 11vw, 10.25rem);
+    padding-right: clamp(4.5rem, 11vw, 10.25rem);
+  }
 }
 
 .ProseMirror {
