@@ -11,27 +11,44 @@ const ROW_CONFIGS = [
   { direction: "right" as const, secPerSlot: 5.6, phaseOffset: 0.54 },
 ];
 
+function gcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
 /**
- * Build one seamless half-track for a given row with staggered start offsets
- * so small teams tile smoothly without vertical face collisions.
+ * Build one seamless half-track for a given row.
+ * When there are >= 16 portraits, partition round-robin across the 4 rows so every
+ * person appears in exactly one row (eliminating vertical duplicate faces).
  */
 function buildRowItems(portraits: HeroPortrait[], rowIndex: number): HeroPortrait[] {
   const count = portraits.length;
   if (count === 0) return [];
 
-  const startOffset =
-    count === 1 ? 0 : (rowIndex * Math.max(1, Math.floor(count / 4) + 1) + rowIndex) % count;
-
-  const rotated: HeroPortrait[] = [];
-  for (let i = 0; i < count; i++) {
-    rotated.push(portraits[(startOffset + i) % count]);
+  let rowPool: HeroPortrait[];
+  if (count >= 16) {
+    rowPool = portraits.filter((_, idx) => idx % 4 === rowIndex);
+  } else {
+    const preferredStride = [1, 3, 5, 7][rowIndex % 4];
+    const step = count > preferredStride && gcd(count, preferredStride) === 1 ? preferredStride : 1;
+    const offset = (rowIndex * Math.max(1, Math.ceil(count / 4))) % count;
+    rowPool = [];
+    for (let i = 0; i < count; i++) {
+      rowPool.push(portraits[(offset + i * step) % count]);
+    }
   }
 
-  // Ensure each half-track has at least 8 portrait slots to seamlessly fill wide displays
+  // Ensure each half-track has at least 8 portrait slots to seamlessly fill the wall width
   const minSlots = 8;
   const filled: HeroPortrait[] = [];
   while (filled.length < minSlots) {
-    filled.push(...rotated);
+    filled.push(...rowPool);
   }
   return filled;
 }
@@ -43,11 +60,11 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
 
   return (
     <div
-      className="hidden lg:block pointer-events-none absolute inset-y-0 right-0 w-[54%] xl:w-[50%] overflow-hidden select-none"
+      className="hidden lg:block pointer-events-none absolute inset-y-0 right-4 sm:right-6 w-[51%] xl:w-[52%] overflow-hidden select-none"
       aria-hidden="true"
     >
       {/* Subtle ambient glow behind portraits */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_50%,rgba(59,130,246,0.22),transparent_72%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_55%_50%,rgba(59,130,246,0.22),transparent_72%)]" />
 
       <div className="hero-wall-mask-x h-full w-full">
         <div className="hero-wall-mask-y flex h-full w-full flex-col justify-center gap-1.5 py-2 xl:gap-2">

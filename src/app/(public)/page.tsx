@@ -64,10 +64,17 @@ export default async function HomePage() {
       {/* === HERO: Academic Navy + Architectural Grid + 4-Row Portrait Wall === */}
       <section className="hero-navy-surface relative overflow-hidden border-b border-brand-800 text-white">
         <div className="hero-navy-grid pointer-events-none absolute inset-0" />
-        <HeroPortraitWall portraits={heroPortraits} />
 
-        <div className="pointer-events-none relative z-10 mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
-          <div className={hasHeroWall ? "pointer-events-auto lg:max-w-[54%]" : "pointer-events-auto max-w-3xl"}>
+        <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+          <HeroPortraitWall portraits={heroPortraits} />
+
+          <div
+            className={
+              hasHeroWall
+                ? "relative z-10 lg:max-w-[49%]"
+                : "relative z-10 max-w-3xl"
+            }
+          >
             <div className="inline-flex items-center gap-2.5 border-b border-gold-500/40 pb-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-gold-500" />
               <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-gold-100">
