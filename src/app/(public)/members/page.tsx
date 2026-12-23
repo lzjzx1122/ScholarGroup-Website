@@ -192,7 +192,7 @@ export default async function MembersPage() {
                   <span className="font-mono text-xs text-ink-subtle">{group.length}</span>
                 </div>
 
-                <div className="mt-4 divide-y divide-paper-border border-b border-paper-border bg-white">
+                <div className="mt-6 grid border-l border-t border-paper-border lg:grid-cols-2">
                   {group.map((m) => {
                     const gradeYear = getMemberGradeYear(m);
                     const yearBadge = m.enrollYear
@@ -206,23 +206,25 @@ export default async function MembersPage() {
                       <Link
                         key={m.id}
                         href={`/members/${m.slug}`}
-                        className="group grid items-center gap-2 px-4 py-3.5 text-sm transition hover:bg-paper/60 sm:grid-cols-[96px_180px_1fr_auto]"
+                        className="group grid items-center gap-x-3 gap-y-1 border-b border-r border-paper-border bg-white px-5 py-4 text-sm transition hover:bg-paper/60 sm:grid-cols-[72px_185px_1fr_auto]"
                       >
-                        <span className="font-mono text-xs text-gold-700">{yearBadge}</span>
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-semibold text-ink group-hover:text-brand-700">
+                        <span className="whitespace-nowrap font-mono text-xs text-gold-700">
+                          {yearBadge}
+                        </span>
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <span className="shrink-0 font-semibold text-ink group-hover:text-brand-700">
                             {m.name}
                           </span>
                           {m.englishName && (
-                            <span className="font-serif text-xs italic text-ink-subtle">
+                            <span className="truncate font-serif text-xs italic text-ink-subtle">
                               {m.englishName}
                             </span>
                           )}
                         </div>
-                        <span className="text-ink-muted">
+                        <span className="min-w-0 truncate text-ink-muted">
                           {m.destination || m.title || "—"}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-xs text-ink-subtle group-hover:text-brand-700">
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-xs text-ink-subtle group-hover:text-brand-700">
                           {m._count.publications > 0 ? `${m._count.publications} 篇论文` : "详情"}
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </span>
