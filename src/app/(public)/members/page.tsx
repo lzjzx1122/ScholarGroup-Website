@@ -99,12 +99,12 @@ export default async function MembersPage() {
                       href={`/members/${m.slug}`}
                       className="group flex flex-col gap-5 border border-paper-border bg-white p-6 transition hover:border-brand-600/50 sm:flex-row"
                     >
-                      <div className="aspect-[4/5] w-32 shrink-0 overflow-hidden bg-brand-900 sm:w-36">
+                      <div className="aspect-[4/5] w-36 shrink-0 self-start overflow-hidden bg-brand-900 sm:w-44">
                         {m.avatarUrl ? (
                           <img
                             src={m.avatarUrl}
                             alt={m.name}
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                            className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center font-serif text-4xl italic text-gold-200">

@@ -50,7 +50,7 @@ export default async function MemberDetailPage({
               <img
                 src={member.avatarUrl}
                 alt={member.name}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-top"
               />
             ) : (
               <div className="hero-navy-surface flex h-full w-full items-center justify-center font-serif text-5xl italic text-gold-200">
