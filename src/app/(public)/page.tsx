@@ -171,18 +171,20 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="mt-8 grid border-l border-t border-paper-border sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid border-l border-t border-paper-border sm:grid-cols-2 lg:flex">
             {topics.map((topic, idx) => (
               <div
                 key={topic}
-                className="group relative border-b border-r border-paper-border bg-white/70 p-6 transition hover:bg-white"
+                className="group relative flex flex-col justify-between border-b border-r border-paper-border bg-white/70 p-6 transition hover:bg-white lg:min-w-0 lg:flex-1"
               >
-                <span className="font-serif text-2xl italic text-gold-600/80">
-                  {String(idx + 1).padStart(2, "0")}
-                </span>
-                <h3 className="mt-4 text-base font-bold text-ink transition group-hover:text-brand-700">
-                  {topic}
-                </h3>
+                <div>
+                  <span className="font-serif text-2xl italic text-gold-600/80">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="mt-4 text-base font-bold text-ink transition group-hover:text-brand-700">
+                    {topic}
+                  </h3>
+                </div>
                 <div className="mt-6 h-[2px] w-8 bg-paper-border transition-all duration-300 group-hover:w-14 group-hover:bg-brand-600" />
               </div>
             ))}
