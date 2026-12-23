@@ -5,10 +5,10 @@ export interface HeroPortrait {
 }
 
 const ROW_CONFIGS = [
-  { direction: "left" as const, durationSec: 36, delaySec: -4 },
-  { direction: "right" as const, durationSec: 42, delaySec: -17 },
-  { direction: "left" as const, durationSec: 39, delaySec: -11 },
-  { direction: "right" as const, durationSec: 46, delaySec: -25 },
+  { direction: "left" as const, secPerSlot: 4.5, phaseOffset: 0.11 },
+  { direction: "right" as const, secPerSlot: 5.2, phaseOffset: 0.4 },
+  { direction: "left" as const, secPerSlot: 4.8, phaseOffset: 0.28 },
+  { direction: "right" as const, secPerSlot: 5.6, phaseOffset: 0.54 },
 ];
 
 /**
@@ -53,6 +53,8 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
         <div className="hero-wall-mask-y flex h-full w-full flex-col justify-center gap-1.5 py-2 xl:gap-2">
           {ROW_CONFIGS.map((cfg, rowIdx) => {
             const halfItems = buildRowItems(portraits, rowIdx);
+            const durationSec = Number((halfItems.length * cfg.secPerSlot).toFixed(2));
+            const delaySec = Number((-durationSec * cfg.phaseOffset).toFixed(2));
             const trackClass =
               cfg.direction === "left"
                 ? "hero-marquee-track-left"
@@ -63,19 +65,19 @@ export function HeroPortraitWall({ portraits }: { portraits: HeroPortrait[] }) {
                 <div
                   className={trackClass}
                   style={{
-                    animationDuration: `${cfg.durationSec}s`,
-                    animationDelay: `${cfg.delaySec}s`,
+                    animationDuration: `${durationSec}s`,
+                    animationDelay: `${delaySec}s`,
                   }}
                 >
                   {[0, 1].map((dupIdx) => (
                     <div
                       key={dupIdx}
-                      className="flex shrink-0 items-end gap-4 pr-4"
+                      className="flex shrink-0 items-end gap-1.5 pr-1.5"
                     >
                       {halfItems.map((item, itemIdx) => (
                         <div
                           key={`${rowIdx}-${dupIdx}-${item.id}-${itemIdx}`}
-                          className="hero-portrait-item pointer-events-auto relative flex h-28 w-24 xl:h-[122px] xl:w-[104px] shrink-0 items-end justify-center"
+                          className="hero-portrait-item pointer-events-auto relative flex h-28 w-[84px] xl:h-[122px] xl:w-[92px] shrink-0 items-end justify-center"
                         >
                           <img
                             src={item.url}

@@ -48,14 +48,9 @@ export default async function MembersPage() {
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-gold-600">
           People · Directory
         </p>
-        <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            团队成员
-          </h1>
-          <p className="text-sm text-ink-muted">
-            共 {members.length} 位成员 · 点击可查看个人简介与参与发表的论文
-          </p>
-        </div>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+          团队成员
+        </h1>
 
         {nonEmptyCategories.length > 1 && (
           <div className="mt-6 flex flex-wrap gap-2">
