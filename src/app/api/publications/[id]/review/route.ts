@@ -31,20 +31,43 @@ export async function POST(
 
   const { decision, reviewNote } = parsed.data;
   const status = decision === "APPROVE" ? "PUBLISHED" : "REJECTED";
+  const now = new Date();
 
   const updated = await prisma.publication.update({
     where: { id },
     data: {
       status,
-      reviewNote: reviewNote || null,
+      reviewNote: reviewNote?.trim() || null,
       reviewedById: actor.id,
-      publishedAt: decision === "APPROVE" ? existing.publishedAt ?? new Date() : existing.publishedAt,
+      reviewedAt: now,
+      publishedAt: decision === "APPROVE" ? existing.publishedAt ?? now : existing.publishedAt,
+    },
+    include: {
+      reviewedBy: {
+        select: {
+          name: true,
+          email: true,
+          member: { select: { name: true } },
+        },
+      },
     },
   });
+
+  const reviewerName =
+    updated.reviewedBy?.member?.name ||
+    updated.reviewedBy?.name ||
+    updated.reviewedBy?.email ||
+    actor.name;
 
   revalidatePath("/");
   revalidatePath("/publications");
   revalidatePath(`/publications/${existing.slug}`);
   revalidatePath("/members");
-  return NextResponse.json({ item: updated });
+  revalidatePath("/admin/reviews");
+  revalidatePath("/admin/publications");
+  return NextResponse.json({
+    item: updated,
+    reviewerName,
+    reviewedAt: now.toISOString(),
+  });
 }

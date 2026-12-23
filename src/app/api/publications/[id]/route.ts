@@ -103,6 +103,10 @@ export async function PATCH(
 
   const { authorLinks, status, featured, fundingGrants, ...rest } = parsed.data;
   const nextStatus = status ? resolveWritableStatus(actor, status) : existing.status;
+  const isReviewDecisionTransition =
+    actor.role === "ADMIN" &&
+    nextStatus !== existing.status &&
+    (nextStatus === "PUBLISHED" || nextStatus === "REJECTED");
 
   const updated = await prisma.$transaction(async (tx) => {
     if (authorLinks !== undefined) {
@@ -131,7 +135,8 @@ export async function PATCH(
         featured: actor.role === "ADMIN" && featured !== undefined ? featured : existing.featured,
         publishedAt:
           nextStatus === "PUBLISHED" ? existing.publishedAt ?? new Date() : existing.publishedAt,
-        reviewedById: nextStatus === "PUBLISHED" ? actor.id : existing.reviewedById,
+        reviewedById: isReviewDecisionTransition ? actor.id : existing.reviewedById,
+        reviewedAt: isReviewDecisionTransition ? new Date() : existing.reviewedAt,
       },
       include: {
         authors: {
@@ -148,6 +153,7 @@ export async function PATCH(
   revalidatePath("/members");
   revalidatePath("/admin/profile");
   revalidatePath("/admin/publications");
+  revalidatePath("/admin/reviews");
   return NextResponse.json({ item: updated });
 }
 

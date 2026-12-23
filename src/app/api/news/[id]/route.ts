@@ -56,6 +56,10 @@ export async function PATCH(
 
   const { status, isPinned, contentHtml, publishedAt, ...rest } = parsed.data;
   const nextStatus = status ? resolveWritableStatus(actor, status) : existing.status;
+  const isReviewDecisionTransition =
+    actor.role === "ADMIN" &&
+    nextStatus !== existing.status &&
+    (nextStatus === "PUBLISHED" || nextStatus === "REJECTED");
 
   let nextPublishedAt = existing.publishedAt;
   if (publishedAt !== undefined) {
@@ -83,13 +87,16 @@ export async function PATCH(
       status: nextStatus,
       isPinned: actor.role === "ADMIN" && isPinned !== undefined ? isPinned : existing.isPinned,
       publishedAt: nextPublishedAt,
-      reviewedById: nextStatus === "PUBLISHED" ? actor.id : existing.reviewedById,
+      reviewedById: isReviewDecisionTransition ? actor.id : existing.reviewedById,
+      reviewedAt: isReviewDecisionTransition ? new Date() : existing.reviewedAt,
     },
   });
 
   revalidatePath("/");
   revalidatePath("/news");
   revalidatePath(`/news/${existing.slug}`);
+  revalidatePath("/admin/reviews");
+  revalidatePath("/admin/news");
   return NextResponse.json({ item: updated });
 }
 

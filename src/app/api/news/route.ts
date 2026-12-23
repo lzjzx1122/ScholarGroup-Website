@@ -97,11 +97,13 @@ export async function POST(req: NextRequest) {
       status: finalStatus,
       submittedById: actor.id,
       reviewedById: finalStatus === "PUBLISHED" ? actor.id : null,
+      reviewedAt: finalStatus === "PUBLISHED" ? new Date() : null,
       publishedAt: customDate ?? (finalStatus === "PUBLISHED" ? new Date() : null),
     },
   });
 
   revalidatePath("/");
   revalidatePath("/news");
+  revalidatePath("/admin/reviews");
   return NextResponse.json({ item: created }, { status: 201 });
 }

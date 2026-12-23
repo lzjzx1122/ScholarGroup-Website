@@ -194,6 +194,7 @@ export async function POST(req: NextRequest) {
       status: finalStatus,
       submittedById: actor.id,
       reviewedById: finalStatus === "PUBLISHED" ? actor.id : null,
+      reviewedAt: finalStatus === "PUBLISHED" ? new Date() : null,
       publishedAt: finalStatus === "PUBLISHED" ? new Date() : null,
       authors: {
         create: data.authorLinks.map((a) => ({
@@ -210,5 +211,6 @@ export async function POST(req: NextRequest) {
   revalidatePath("/");
   revalidatePath("/publications");
   revalidatePath("/members");
+  revalidatePath("/admin/reviews");
   return NextResponse.json({ item: created }, { status: 201 });
 }

@@ -212,6 +212,7 @@ model Publication {
   reviewNote    String?
   submittedById String?
   reviewedById  String?
+  reviewedAt    DateTime?
   publishedAt   DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -252,6 +253,7 @@ model News {
   reviewNote    String?
   submittedById String?
   reviewedById  String?
+  reviewedAt    DateTime?
   publishedAt   DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
