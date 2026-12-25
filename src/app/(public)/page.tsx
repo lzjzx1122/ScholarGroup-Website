@@ -21,7 +21,12 @@ export default async function HomePage() {
             orderBy: { authorOrder: "asc" },
           },
         },
-        orderBy: [{ featured: "desc" }, { year: "desc" }, { createdAt: "desc" }],
+        orderBy: [
+          { featured: "desc" },
+          { featuredOrder: "asc" },
+          { year: "desc" },
+          { createdAt: "desc" },
+        ],
         take: 5,
       }),
       prisma.news.findMany({

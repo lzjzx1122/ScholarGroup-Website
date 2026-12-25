@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   BookmarkCheck,
   BookmarkPlus,
   FileEdit,
@@ -11,7 +13,9 @@ import {
   Search,
   Send,
   Sparkles,
+  Star,
   Trash2,
+  X,
 } from "lucide-react";
 import type { ContentStatus, VenueType } from "@prisma/client";
 import { STATUS_META, VENUE_TYPE_LABEL } from "@/lib/constants";
@@ -53,6 +57,7 @@ interface PubItem {
   bibtex: string | null;
   fundingGrants: string[];
   featured: boolean;
+  featuredOrder: number;
   status: ContentStatus;
   reviewNote: string | null;
   submittedById: string | null;
@@ -138,10 +143,14 @@ export function PublicationsManager({
   const [editBusy, setEditBusy] = useState(false);
   const [editNotice, setEditNotice] = useState("");
 
-  // List filter & self-claim state
+  // List filter, self-claim & homepage featured management state
   const [listSearch, setListSearch] = useState("");
   const [onlyMyLinked, setOnlyMyLinked] = useState(false);
+  const [onlyFeatured, setOnlyFeatured] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [togglingFeaturedId, setTogglingFeaturedId] = useState<string | null>(null);
+  const [reorderingFeatured, setReorderingFeatured] = useState(false);
+  const [featuredNotice, setFeaturedNotice] = useState("");
 
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -167,6 +176,7 @@ export function PublicationsManager({
             }
           ) => ({
             ...p,
+            featuredOrder: typeof p.featuredOrder === "number" ? p.featuredOrder : 1000,
             fundingGrants: p.fundingGrants || [],
             submitterName: p.submittedBy?.name ?? "系统",
             linkedAuthors: (p.authors || []).map((a) => ({
@@ -560,6 +570,75 @@ export function PublicationsManager({
     }
   }
 
+  async function handleToggleFeatured(item: PubItem) {
+    if (!isAdmin) return;
+    setTogglingFeaturedId(item.id);
+    setFeaturedNotice("");
+    try {
+      const nextFeatured = !item.featured;
+      const res = await fetch(`/api/publications/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featured: nextFeatured }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "更新首页展示状态失败");
+      }
+      await refreshList();
+      router.refresh();
+      setFeaturedNotice(
+        nextFeatured
+          ? `已将《${item.title}》加入首页「代表性论文」`
+          : `已将《${item.title}》移出首页「代表性论文」`
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "操作失败");
+    } finally {
+      setTogglingFeaturedId(null);
+    }
+  }
+
+  async function handleMoveFeatured(id: string, direction: -1 | 1) {
+    if (!isAdmin) return;
+    const currentList = items
+      .filter((item) => item.featured)
+      .sort((a, b) => a.featuredOrder - b.featuredOrder);
+    const idx = currentList.findIndex((p) => p.id === id);
+    const targetIdx = idx + direction;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= currentList.length) return;
+
+    const reordered = [...currentList];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const orderedIds = reordered.map((p) => p.id);
+    const orderMap = new Map(orderedIds.map((pid, i) => [pid, i + 1]));
+
+    setItems((prev) =>
+      prev.map((p) => (orderMap.has(p.id) ? { ...p, featuredOrder: orderMap.get(p.id)! } : p))
+    );
+    setReorderingFeatured(true);
+    setFeaturedNotice("");
+    try {
+      const res = await fetch("/api/publications/reorder-featured", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedIds }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "保存顺序失败");
+      }
+      setFeaturedNotice("首页代表性论文顺序已保存并同步生效。");
+      router.refresh();
+    } catch (e) {
+      await refreshList();
+      alert(e instanceof Error ? e.message : "保存顺序失败");
+    } finally {
+      setReorderingFeatured(false);
+    }
+  }
+
   async function handleDelete(id: string) {
     if (!window.confirm("确认删除该论文记录？（已上传的 PDF 也将同步清理）")) return;
     const res = await fetch(`/api/publications/${id}`, { method: "DELETE" });
@@ -572,6 +651,13 @@ export function PublicationsManager({
     }
   }
 
+  const featuredItems = items
+    .filter((item) => item.featured)
+    .sort((a, b) => a.featuredOrder - b.featuredOrder);
+  const publishedFeaturedIds = featuredItems
+    .filter((item) => item.status === "PUBLISHED")
+    .map((item) => item.id);
+
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header className="border-b border-paper-border pb-5">
@@ -583,6 +669,124 @@ export function PublicationsManager({
           支持粘贴 BibTeX、输入 DOI / arXiv ID、粘贴致谢文本或直接上传 PDF 自动按顺序提取基金号与会议简称。
         </p>
       </header>
+
+      {/* Admin Featured Publications Order Manager */}
+      {isAdmin && (
+        <section className="border border-paper-border bg-white p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Star className="h-4 w-4 fill-gold-500 text-gold-600" />
+                <h2 className="text-base font-bold text-ink">
+                  首页「代表性论文」展示顺序
+                </h2>
+                <span className="rounded border border-gold-200 bg-gold-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-gold-700">
+                  已选 {publishedFeaturedIds.length} / 5 篇
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-ink-subtle">
+                首页按以下顺序优先展示前 5 篇已发布论文；若不足 5 篇，剩余空位自动按「最新年份 → 最新添加」补足。
+              </p>
+            </div>
+            <a
+              href="#existing-publications"
+              className="rounded border border-paper-border bg-paper/50 px-3 py-1.5 text-xs font-medium text-brand-700 transition hover:border-brand-600/40 hover:bg-white"
+            >
+              在下方已有论文中勾选更多 ↓
+            </a>
+          </div>
+
+          {featuredNotice && (
+            <p className="mt-3 text-xs font-medium text-emerald-700">{featuredNotice}</p>
+          )}
+
+          {featuredItems.length === 0 ? (
+            <p className="mt-4 rounded border border-dashed border-paper-border bg-paper/40 px-4 py-4 text-xs text-ink-subtle">
+              当前尚未手动指定首页代表性论文（首页将默认按「最新年份 → 最新添加」自动展示前 5 篇）。可在下方「已有论文」列表中点击星标按钮随时加入。
+            </p>
+          ) : (
+            <div className="mt-4 divide-y divide-paper-border border border-paper-border">
+              {featuredItems.map((item, idx) => {
+                const pubRank = publishedFeaturedIds.indexOf(item.id);
+                const isLiveOnHome = pubRank >= 0 && pubRank < 5;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <span
+                        className={`mt-0.5 inline-flex h-6 w-8 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold ${
+                          isLiveOnHome
+                            ? "border-gold-200 bg-gold-50 text-gold-700"
+                            : "border-paper-border bg-paper text-ink-subtle"
+                        }`}
+                      >
+                        #{idx + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                          <span className="font-semibold text-brand-700">
+                            {getDisplayVenue(item)}
+                          </span>
+                          <span className="text-ink-subtle">{item.year}</span>
+                          {item.status !== "PUBLISHED" ? (
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">
+                              {STATUS_META[item.status].label} · 发布后生效
+                            </span>
+                          ) : isLiveOnHome ? (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">
+                              首页展示中
+                            </span>
+                          ) : (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                              候补（超 5 篇暂不显示，上移即可展示）
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-sm font-semibold text-ink">
+                          {item.title}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={reorderingFeatured || idx === 0}
+                        onClick={() => handleMoveFeatured(item.id, -1)}
+                        className="rounded border border-paper-border bg-white p-1.5 text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-35"
+                        title="上移一位"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reorderingFeatured || idx === featuredItems.length - 1}
+                        onClick={() => handleMoveFeatured(item.id, 1)}
+                        className="rounded border border-paper-border bg-white p-1.5 text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-35"
+                        title="下移一位"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingFeaturedId === item.id || reorderingFeatured}
+                        onClick={() => handleToggleFeatured(item)}
+                        className="ml-1 inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                        title="取消首页优先展示"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        移出首页
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Quick Auto-Import Box */}
       <section className="border border-brand-200 bg-brand-50/60 p-5">
@@ -1044,6 +1248,16 @@ export function PublicationsManager({
                 className="w-56 rounded border border-paper-border bg-paper/40 py-1.5 pl-8 pr-2.5 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
               />
             </div>
+            {isAdmin && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-paper-border bg-paper/40 px-2.5 py-1.5 text-xs text-ink-muted">
+                <input
+                  type="checkbox"
+                  checked={onlyFeatured}
+                  onChange={(e) => setOnlyFeatured(e.target.checked)}
+                />
+                只看首页代表作
+              </label>
+            )}
             {currentMember && (
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-paper-border bg-paper/40 px-2.5 py-1.5 text-xs text-ink-muted">
                 <input
@@ -1060,6 +1274,7 @@ export function PublicationsManager({
         <div className="mt-4 divide-y divide-paper-border">
           {items
             .filter((item) => {
+              if (onlyFeatured && !item.featured) return false;
               if (onlyMyLinked && currentMember) {
                 const mine = item.linkedAuthors.some((a) => a.memberId === currentMember.id);
                 if (!mine) return false;
@@ -1095,6 +1310,12 @@ export function PublicationsManager({
                       >
                         {STATUS_META[item.status].label}
                       </span>
+                      {item.featured && (
+                        <span className="inline-flex items-center gap-1 rounded border border-gold-200 bg-gold-50 px-2 py-0.5 font-semibold text-gold-700">
+                          <Star className="h-3 w-3 fill-gold-500 text-gold-600" />
+                          首页代表作
+                        </span>
+                      )}
                       <span className="font-semibold text-brand-700">
                         {getDisplayVenue(item)}
                       </span>
@@ -1131,6 +1352,26 @@ export function PublicationsManager({
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={togglingFeaturedId === item.id}
+                        onClick={() => handleToggleFeatured(item)}
+                        className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                          item.featured
+                            ? "border-gold-300 bg-gold-50 text-gold-800 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                            : "border-paper-border bg-white text-ink-muted hover:border-gold-300 hover:bg-gold-50/50 hover:text-gold-800"
+                        }`}
+                        title={item.featured ? "点击移出首页代表性论文" : "点击设为首页代表性论文"}
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            item.featured ? "fill-gold-500 text-gold-600" : ""
+                          }`}
+                        />
+                        {item.featured ? "取消首页展示" : "设为首页代表作"}
+                      </button>
+                    )}
                     {canClaim && (
                       <button
                         type="button"

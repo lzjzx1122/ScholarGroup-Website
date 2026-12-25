@@ -208,6 +208,7 @@ model Publication {
   bibtex        String?
   fundingGrants String[]      @default([])
   featured      Boolean       @default(false)
+  featuredOrder Int           @default(1000)
   status        ContentStatus @default(DRAFT)
   reviewNote    String?
   submittedById String?

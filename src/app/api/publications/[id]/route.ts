@@ -36,6 +36,7 @@ const PublicationUpdateSchema = z.object({
   bibtex: z.string().optional().nullable(),
   fundingGrants: z.array(z.string()).optional(),
   featured: z.boolean().optional(),
+  featuredOrder: z.number().int().min(1).optional(),
   status: z.enum(["DRAFT", "PENDING_REVIEW", "PUBLISHED", "REJECTED"]).optional(),
   authorLinks: z
     .array(
@@ -101,12 +102,44 @@ export async function PATCH(
     );
   }
 
-  const { authorLinks, status, featured, fundingGrants, ...rest } = parsed.data;
+  const { authorLinks, status, featured, featuredOrder, fundingGrants, ...rest } = parsed.data;
   const nextStatus = status ? resolveWritableStatus(actor, status) : existing.status;
   const isReviewDecisionTransition =
     actor.role === "ADMIN" &&
     nextStatus !== existing.status &&
     (nextStatus === "PUBLISHED" || nextStatus === "REJECTED");
+
+  const nextFeatured =
+    actor.role === "ADMIN" && featured !== undefined ? featured : existing.featured;
+
+  let nextFeaturedOrder = existing.featuredOrder;
+  if (actor.role === "ADMIN") {
+    if (!nextFeatured) {
+      nextFeaturedOrder = 1000;
+    } else if (featuredOrder !== undefined) {
+      nextFeaturedOrder = featuredOrder;
+    } else if (!existing.featured) {
+      const otherFeatured = await prisma.publication.findMany({
+        where: { featured: true, id: { not: id } },
+        select: { id: true, featuredOrder: true },
+        orderBy: [{ featuredOrder: "asc" }, { year: "desc" }, { createdAt: "desc" }],
+      });
+      if (otherFeatured.some((p) => p.featuredOrder >= 1000)) {
+        await prisma.$transaction(
+          otherFeatured.map((p, idx) =>
+            prisma.publication.update({
+              where: { id: p.id },
+              data: { featuredOrder: idx + 1 },
+            })
+          )
+        );
+        nextFeaturedOrder = otherFeatured.length + 1;
+      } else {
+        const maxOrder = otherFeatured.reduce((m, p) => Math.max(m, p.featuredOrder), 0);
+        nextFeaturedOrder = maxOrder + 1;
+      }
+    }
+  }
 
   const updated = await prisma.$transaction(async (tx) => {
     if (authorLinks !== undefined) {
@@ -132,7 +165,8 @@ export async function PATCH(
           ? { fundingGrants: normalizeFundingGrantsList(fundingGrants) }
           : {}),
         status: nextStatus,
-        featured: actor.role === "ADMIN" && featured !== undefined ? featured : existing.featured,
+        featured: nextFeatured,
+        featuredOrder: nextFeaturedOrder,
         publishedAt:
           nextStatus === "PUBLISHED" ? existing.publishedAt ?? new Date() : existing.publishedAt,
         reviewedById: isReviewDecisionTransition ? actor.id : existing.reviewedById,

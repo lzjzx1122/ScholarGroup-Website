@@ -66,6 +66,7 @@ export default async function AdminPublicationsPage() {
         bibtex: p.bibtex,
         fundingGrants: p.fundingGrants,
         featured: p.featured,
+        featuredOrder: p.featuredOrder,
         status: p.status,
         reviewNote: p.reviewNote,
         submittedById: p.submittedById,

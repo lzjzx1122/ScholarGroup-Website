@@ -162,6 +162,30 @@ export async function POST(req: NextRequest) {
 
   const finalStatus = resolveWritableStatus(actor, data.status);
   const slug = makeSlug(data.title, "paper");
+  const isFeatured = actor.role === "ADMIN" ? data.featured : false;
+
+  let nextFeaturedOrder = 1000;
+  if (isFeatured) {
+    const currentFeatured = await prisma.publication.findMany({
+      where: { featured: true },
+      select: { id: true, featuredOrder: true },
+      orderBy: [{ featuredOrder: "asc" }, { year: "desc" }, { createdAt: "desc" }],
+    });
+    if (currentFeatured.some((p) => p.featuredOrder >= 1000)) {
+      await prisma.$transaction(
+        currentFeatured.map((p, idx) =>
+          prisma.publication.update({
+            where: { id: p.id },
+            data: { featuredOrder: idx + 1 },
+          })
+        )
+      );
+      nextFeaturedOrder = currentFeatured.length + 1;
+    } else {
+      const maxOrder = currentFeatured.reduce((m, p) => Math.max(m, p.featuredOrder), 0);
+      nextFeaturedOrder = maxOrder + 1;
+    }
+  }
 
   const created = await prisma.publication.create({
     data: {
@@ -190,7 +214,8 @@ export async function POST(req: NextRequest) {
       projectUrl: data.projectUrl || null,
       bibtex: data.bibtex || null,
       fundingGrants: normalizeFundingGrantsList(data.fundingGrants),
-      featured: actor.role === "ADMIN" ? data.featured : false,
+      featured: isFeatured,
+      featuredOrder: nextFeaturedOrder,
       status: finalStatus,
       submittedById: actor.id,
       reviewedById: finalStatus === "PUBLISHED" ? actor.id : null,
