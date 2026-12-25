@@ -9,6 +9,25 @@ import {
   getCurrentActor,
   resolveWritableStatus,
 } from "@/lib/permissions";
+import {
+  isSafeExternalUrlOrEmpty,
+  isSafeLocalUploadPathOrEmpty,
+} from "@/lib/url-safety";
+
+const SafeExternalUrlSchema = z
+  .string()
+  .refine((v) => isSafeExternalUrlOrEmpty(v), "链接必须以 http:// 或 https:// 开头")
+  .optional()
+  .nullable();
+
+const SafePaperPathSchema = z
+  .string()
+  .refine(
+    (v) => isSafeLocalUploadPathOrEmpty(v, ["papers"]),
+    "PDF 路径无效，请通过本站上传功能上传"
+  )
+  .optional()
+  .nullable();
 
 const PublicationUpdateSchema = z.object({
   title: z.string().min(2).optional(),
@@ -30,9 +49,9 @@ const PublicationUpdateSchema = z.object({
   abstract: z.string().optional().nullable(),
   doi: z.string().optional().nullable(),
   arxivId: z.string().optional().nullable(),
-  pdfPath: z.string().optional().nullable(),
-  codeUrl: z.string().optional().nullable(),
-  projectUrl: z.string().optional().nullable(),
+  pdfPath: SafePaperPathSchema,
+  codeUrl: SafeExternalUrlSchema,
+  projectUrl: SafeExternalUrlSchema,
   bibtex: z.string().optional().nullable(),
   fundingGrants: z.array(z.string()).optional(),
   featured: z.boolean().optional(),

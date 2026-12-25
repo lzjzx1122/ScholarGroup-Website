@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentActor } from "@/lib/permissions";
 import { NewsManager } from "./NewsManager";
@@ -5,7 +6,10 @@ import { NewsManager } from "./NewsManager";
 export const dynamic = "force-dynamic";
 
 export default async function AdminNewsPage() {
-  const actor = (await getCurrentActor())!;
+  const actor = await getCurrentActor();
+  if (!actor) {
+    redirect("/admin/login");
+  }
 
   const items = await prisma.news.findMany({
     where:

@@ -6,6 +6,7 @@ import { MEMBER_CATEGORY_LABEL } from "@/lib/constants";
 import { getMemberGradeYear } from "@/lib/member-sort";
 import { generateBibtex } from "@/lib/bibtex";
 import { getDisplayVenue } from "@/lib/venue";
+import { sanitizeExternalUrl } from "@/lib/url-safety";
 import { BibtexButton } from "@/components/BibtexButton";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,9 @@ export default async function MemberDetailPage({
   }
 
   const gradeYear = member.category !== "FACULTY" ? getMemberGradeYear(member) : null;
+  const safeHomepage = sanitizeExternalUrl(member.homepage);
+  const safeScholar = sanitizeExternalUrl(member.googleScholar);
+  const safeGithub = sanitizeExternalUrl(member.github);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -119,9 +123,9 @@ export default async function MemberDetailPage({
                   {member.email}
                 </a>
               )}
-              {member.homepage && (
+              {safeHomepage && (
                 <a
-                  href={member.homepage}
+                  href={safeHomepage}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-brand-700 hover:underline"
@@ -129,9 +133,9 @@ export default async function MemberDetailPage({
                   个人主页 <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
-              {member.googleScholar && (
+              {safeScholar && (
                 <a
-                  href={member.googleScholar}
+                  href={safeScholar}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-brand-700 hover:underline"
@@ -139,9 +143,9 @@ export default async function MemberDetailPage({
                   Google Scholar <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
-              {member.github && (
+              {safeGithub && (
                 <a
-                  href={member.github}
+                  href={safeGithub}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-brand-700 hover:underline"

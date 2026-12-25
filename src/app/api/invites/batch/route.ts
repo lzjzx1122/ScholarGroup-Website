@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentActor, isAdmin } from "@/lib/permissions";
 import { getEffectiveSmtpConfig, sendInviteEmail } from "@/lib/mailer";
 
+const RESEND_COOLDOWN_MS = 60 * 1000;
+
 const BatchInviteSchema = z.object({
   rawInput: z.string().min(3, "请至少输入一个邮箱地址"),
   role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
@@ -30,7 +32,6 @@ function parseBatchInput(rawInput: string): ParsedEntry[] {
     .filter(Boolean);
 
   for (const line of lines) {
-    // Check if the line has multiple emails separated by commas/spaces without names
     const allEmailsInLine = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
     if (allEmailsInLine && allEmailsInLine.length > 1) {
       for (const em of allEmailsInLine) {
@@ -53,7 +54,6 @@ function parseBatchInput(rawInput: string): ParsedEntry[] {
     if (seen.has(email)) continue;
     seen.add(email);
 
-    // Extract optional name from formats like "email, 张三" or "张三 <email>"
     const remainder = line
       .replace(match[0], "")
       .replace(/[<>,，\t]+/g, " ")
@@ -90,12 +90,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "单次批量邀请最多支持 100 个邮箱" }, { status: 400 });
   }
 
-  const validEmails = entries.filter((e) => e.valid).map((e) => e.email);
-  const existingUsers = await prisma.user.findMany({
-    where: { email: { in: validEmails } },
-    select: { email: true },
-  });
-  const existingSet = new Set(existingUsers.map((u) => u.email.toLowerCase()));
+  // Case-insensitive lookup for existing registered users & unlinked member profiles
+  const [allUsers, unlinkedMembers, existingInvites] = await Promise.all([
+    prisma.user.findMany({ select: { email: true } }),
+    prisma.member.findMany({
+      where: { userId: null, email: { not: null } },
+      select: { id: true, name: true, email: true },
+    }),
+    prisma.inviteToken.findMany({
+      where: { usedAt: null },
+      orderBy: [{ lastSentAt: "desc" }, { createdAt: "desc" }],
+    }),
+  ]);
+
+  const registeredSet = new Set(allUsers.map((u) => u.email.trim().toLowerCase()));
+  const unlinkedMemberByEmail = new Map<string, { id: string; name: string }>();
+  for (const m of unlinkedMembers) {
+    if (m.email) {
+      unlinkedMemberByEmail.set(m.email.trim().toLowerCase(), { id: m.id, name: m.name });
+    }
+  }
+  const latestInviteByEmail = new Map<string, (typeof existingInvites)[number]>();
+  for (const inv of existingInvites) {
+    const key = inv.email.trim().toLowerCase();
+    if (!latestInviteByEmail.has(key)) {
+      latestInviteByEmail.set(key, inv);
+    }
+  }
 
   const smtpConfig = await getEffectiveSmtpConfig();
   const baseUrl = (
@@ -103,12 +124,13 @@ export async function POST(req: NextRequest) {
     req.nextUrl.origin ||
     "http://localhost:3000"
   ).replace(/\/$/, "");
-  const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000);
 
   const items: Array<{
     email: string;
     name: string | null;
-    status: "created" | "skipped" | "invalid";
+    status: "created" | "resent" | "cooldown" | "skipped" | "invalid";
     reason?: string;
     inviteUrl?: string;
     mailSent?: boolean;
@@ -127,19 +149,82 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    if (existingSet.has(entry.email)) {
+    if (registeredSet.has(entry.email)) {
       items.push({
         email: entry.email,
         name: entry.name,
         status: "skipped",
-        reason: "该邮箱已存在登录账号",
+        reason: "该邮箱已注册登录账号，已跳过发信",
       });
       continue;
     }
 
-    // Remove previous unused invites for the same email
+    const linkedProfile = unlinkedMemberByEmail.get(entry.email) ?? null;
+    const effectiveName = entry.name || linkedProfile?.name || null;
+    const prevInvite = latestInviteByEmail.get(entry.email);
+
+    if (prevInvite && prevInvite.expiresAt > now) {
+      const elapsedMs = now.getTime() - prevInvite.lastSentAt.getTime();
+      const prevUrl = `${baseUrl}/invite/${prevInvite.token}`;
+      if (elapsedMs < RESEND_COOLDOWN_MS) {
+        const remainSec = Math.max(1, Math.ceil((RESEND_COOLDOWN_MS - elapsedMs) / 1000));
+        items.push({
+          email: entry.email,
+          name: effectiveName,
+          status: "cooldown",
+          reason: `刚刚已发过邀请，请 ${remainSec} 秒后再重发（原链接仍有效）`,
+          inviteUrl: prevUrl,
+        });
+        continue;
+      }
+
+      // Reuse unexpired token & extend expiry so both old and new emails work seamlessly
+      const updated = await prisma.inviteToken.update({
+        where: { id: prevInvite.id },
+        data: {
+          role,
+          memberId: prevInvite.memberId ?? linkedProfile?.id ?? null,
+          expiresAt,
+          lastSentAt: now,
+          sentCount: { increment: 1 },
+        },
+      });
+      await prisma.inviteToken.deleteMany({
+        where: {
+          usedAt: null,
+          id: { not: updated.id },
+          email: { equals: entry.email, mode: "insensitive" },
+        },
+      });
+
+      const inviteUrl = `${baseUrl}/invite/${updated.token}`;
+      const mailResult = await sendInviteEmail({
+        to: entry.email,
+        inviteeName: effectiveName,
+        inviteUrl,
+        expiresDays: expiresInDays,
+        configOverride: smtpConfig,
+      });
+
+      items.push({
+        email: entry.email,
+        name: effectiveName,
+        status: "resent",
+        reason: `已复用有效链接重发提醒（第 ${updated.sentCount} 次发送）`,
+        inviteUrl,
+        mailSent: mailResult.sent,
+        mailSkipped: Boolean(mailResult.skipped),
+        mailError: mailResult.error || null,
+      });
+      continue;
+    }
+
+    // No unexpired invite -> clean up expired unused invites and create a fresh token
     await prisma.inviteToken.deleteMany({
-      where: { usedAt: null, email: entry.email },
+      where: {
+        usedAt: null,
+        email: { equals: entry.email, mode: "insensitive" },
+      },
     });
 
     const token = crypto.randomBytes(24).toString("hex");
@@ -148,8 +233,10 @@ export async function POST(req: NextRequest) {
         token,
         email: entry.email,
         role,
-        memberId: null,
+        memberId: linkedProfile?.id ?? null,
         expiresAt,
+        lastSentAt: now,
+        sentCount: 1,
         createdById: actor.id,
       },
     });
@@ -157,7 +244,7 @@ export async function POST(req: NextRequest) {
     const inviteUrl = `${baseUrl}/invite/${token}`;
     const mailResult = await sendInviteEmail({
       to: entry.email,
-      inviteeName: entry.name,
+      inviteeName: effectiveName,
       inviteUrl,
       expiresDays: expiresInDays,
       configOverride: smtpConfig,
@@ -165,7 +252,7 @@ export async function POST(req: NextRequest) {
 
     items.push({
       email: entry.email,
-      name: entry.name,
+      name: effectiveName,
       status: "created",
       inviteUrl,
       mailSent: mailResult.sent,
@@ -181,6 +268,8 @@ export async function POST(req: NextRequest) {
       summary: {
         total: items.length,
         created: items.filter((i) => i.status === "created").length,
+        resent: items.filter((i) => i.status === "resent").length,
+        cooldown: items.filter((i) => i.status === "cooldown").length,
         mailSent: items.filter((i) => i.mailSent).length,
         skipped: items.filter((i) => i.status === "skipped").length,
         invalid: items.filter((i) => i.status === "invalid").length,

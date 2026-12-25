@@ -121,6 +121,8 @@ model InviteToken {
   memberId    String?
   expiresAt   DateTime
   usedAt      DateTime?
+  lastSentAt  DateTime  @default(now())
+  sentCount   Int       @default(1)
   createdById String
   createdAt   DateTime  @default(now())
 

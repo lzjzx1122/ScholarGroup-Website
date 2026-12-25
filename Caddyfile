@@ -1,4 +1,13 @@
 {$SITE_ADDRESS::80} {
+	# Standard browser security headers
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
 	# Allow large paper PDF uploads (up to 60MB)
 	request_body {
 		max_size 60MB

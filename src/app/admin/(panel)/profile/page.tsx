@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentActor } from "@/lib/permissions";
 import { parseGradeYearFromText } from "@/lib/member-sort";
@@ -9,7 +10,10 @@ import { PasswordChangeCard } from "./PasswordChangeCard";
 export const dynamic = "force-dynamic";
 
 export default async function AdminProfilePage() {
-  const actor = (await getCurrentActor())!;
+  const actor = await getCurrentActor();
+  if (!actor) {
+    redirect("/admin/login");
+  }
   const member = actor.memberId
     ? await prisma.member.findUnique({
         where: { id: actor.memberId },
@@ -46,6 +50,7 @@ export default async function AdminProfilePage() {
   return (
     <div className="space-y-6">
       <ProfileEditor
+        isAdmin={actor.role === "ADMIN"}
         member={{
           id: member.id,
           slug: member.slug,

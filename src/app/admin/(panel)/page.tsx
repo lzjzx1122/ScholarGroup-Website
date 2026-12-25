@@ -8,7 +8,10 @@ import { getDisplayVenue } from "@/lib/venue";
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const actor = (await getCurrentActor())!;
+  const actor = await getCurrentActor();
+  if (!actor) {
+    redirect("/admin/login");
+  }
   if (needsProfileOnboarding(actor)) {
     redirect("/admin/profile");
   }

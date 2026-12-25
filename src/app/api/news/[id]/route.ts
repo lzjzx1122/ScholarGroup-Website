@@ -8,11 +8,16 @@ import {
   resolveWritableStatus,
 } from "@/lib/permissions";
 import { sanitizeNewsHtml } from "@/lib/sanitize";
+import { isSafeImageUrlOrEmpty } from "@/lib/url-safety";
 
 const NewsUpdateSchema = z.object({
   title: z.string().min(2).optional(),
   summary: z.string().optional().nullable(),
-  coverUrl: z.string().optional().nullable(),
+  coverUrl: z
+    .string()
+    .refine((v) => isSafeImageUrlOrEmpty(v), "封面图片地址无效")
+    .optional()
+    .nullable(),
   contentJson: z.any().optional().nullable(),
   contentHtml: z.string().optional(),
   category: z.enum(["NEWS", "AWARD", "RECRUITMENT", "EVENT"]).optional(),

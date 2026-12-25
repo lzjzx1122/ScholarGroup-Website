@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentActor } from "@/lib/permissions";
 import { PublicationsManager } from "./PublicationsManager";
@@ -5,7 +6,10 @@ import { PublicationsManager } from "./PublicationsManager";
 export const dynamic = "force-dynamic";
 
 export default async function AdminPublicationsPage() {
-  const actor = (await getCurrentActor())!;
+  const actor = await getCurrentActor();
+  if (!actor) {
+    redirect("/admin/login");
+  }
 
   const [publications, members, currentMember] = await Promise.all([
     prisma.publication.findMany({

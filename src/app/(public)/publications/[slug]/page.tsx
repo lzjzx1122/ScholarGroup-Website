@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { VENUE_TYPE_LABEL } from "@/lib/constants";
 import { generateBibtex } from "@/lib/bibtex";
 import { getDisplayVenue } from "@/lib/venue";
+import { sanitizeExternalUrl } from "@/lib/url-safety";
 import { BibtexButton } from "@/components/BibtexButton";
 import { PdfViewer } from "@/components/PdfViewer";
 
@@ -216,9 +217,9 @@ export default async function PublicationDetailPage({
               arXiv: {pub.arxivId} <ExternalLink className="h-3 w-3" />
             </a>
           )}
-          {pub.codeUrl && (
+          {sanitizeExternalUrl(pub.codeUrl) && (
             <a
-              href={pub.codeUrl}
+              href={sanitizeExternalUrl(pub.codeUrl)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded border border-paper-border bg-paper px-2.5 py-1 font-medium text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700"
@@ -227,9 +228,9 @@ export default async function PublicationDetailPage({
               Code
             </a>
           )}
-          {pub.projectUrl && (
+          {sanitizeExternalUrl(pub.projectUrl) && (
             <a
-              href={pub.projectUrl}
+              href={sanitizeExternalUrl(pub.projectUrl)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded border border-paper-border bg-paper px-2.5 py-1 font-medium text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700"

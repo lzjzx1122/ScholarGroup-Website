@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Clock,
   Copy,
   GraduationCap,
   ImageIcon,
@@ -14,6 +15,7 @@ import {
   Link2,
   Mail,
   Pencil,
+  RefreshCw,
   Send,
   Shield,
   Trash2,
@@ -56,7 +58,7 @@ interface MemberRow {
 interface BatchInviteItem {
   email: string;
   name: string | null;
-  status: "created" | "skipped" | "invalid";
+  status: "created" | "resent" | "cooldown" | "skipped" | "invalid";
   reason?: string;
   inviteUrl?: string;
   mailSent?: boolean;
@@ -64,19 +66,54 @@ interface BatchInviteItem {
   mailError?: string | null;
 }
 
+interface PendingInviteRow {
+  id: string;
+  email: string;
+  role: UserRole;
+  memberId: string | null;
+  memberName: string | null;
+  inviteUrl: string;
+  expiresAt: string;
+  lastSentAt: string;
+  sentCount: number;
+  createdAt: string;
+}
+
+function formatDateTimeCN(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "00";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
 export function MembersManager({
   currentUserId,
   smtpConfigured,
   initialGradeOrder,
+  initialPendingInvites,
   initialMembers,
 }: {
   currentUserId: string;
   smtpConfigured: boolean;
   initialGradeOrder: GradeOrderDirection;
+  initialPendingInvites: PendingInviteRow[];
   initialMembers: MemberRow[];
 }) {
   const router = useRouter();
   const [members, setMembers] = useState(initialMembers);
+  const [pendingInvites, setPendingInvites] = useState<PendingInviteRow[]>(initialPendingInvites);
+  const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
+  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
+  const [inviteListNotice, setInviteListNotice] = useState("");
   const [gradeOrder, setGradeOrder] = useState<GradeOrderDirection>(initialGradeOrder);
   const [reordering, setReordering] = useState(false);
 
@@ -139,6 +176,8 @@ export function MembersManager({
   const [batchSummary, setBatchSummary] = useState<{
     total: number;
     created: number;
+    resent?: number;
+    cooldown?: number;
     mailSent: number;
     skipped: number;
     invalid: number;
@@ -147,6 +186,14 @@ export function MembersManager({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+
+  async function refreshPendingInvites() {
+    const res = await fetch("/api/invites");
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(data.items)) {
+      setPendingInvites(data.items);
+    }
+  }
 
   async function refreshMembers() {
     const res = await fetch("/api/members");
@@ -416,13 +463,60 @@ export function MembersManager({
       if (!res.ok) throw new Error(data.error || "批量邀请失败");
       setBatchResults(data.items || []);
       setBatchSummary(data.summary || null);
-      if (data.summary?.created > 0) {
+      if ((data.summary?.created || 0) + (data.summary?.resent || 0) > 0) {
         setBatchInput("");
       }
+      await refreshPendingInvites();
     } catch (e2) {
       setBatchErr(e2 instanceof Error ? e2.message : "批量邀请失败");
     } finally {
       setBatchBusy(false);
+    }
+  }
+
+  async function handleResendPendingInvite(inv: PendingInviteRow) {
+    setResendingInviteId(inv.id);
+    setInviteListNotice("");
+    try {
+      const res = await fetch(`/api/invites/${inv.id}/resend`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409) {
+          await Promise.all([refreshPendingInvites(), refreshMembers()]);
+        }
+        throw new Error(data.error || "重发失败");
+      }
+      await refreshPendingInvites();
+      setInviteListNotice(
+        data.mailSent
+          ? `已向 ${inv.email} 重发激活邮件（${data.reusedToken ? "已复用原有效链接并续期 7 天" : "已生成新链接"}）`
+          : data.mailSkipped
+            ? `已续期 ${inv.email} 的邀请链接（未配置 SMTP，请点右侧「复制链接」发给对方）`
+            : `链接已续期，但邮件发送失败（${data.mailError}），可点右侧「复制链接」手动发送`
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "重发失败");
+    } finally {
+      setResendingInviteId(null);
+    }
+  }
+
+  async function handleRevokePendingInvite(inv: PendingInviteRow) {
+    if (!window.confirm(`确认撤销发给 ${inv.email} 的未激活邀请？撤销后原邀请链接将立即失效。`)) {
+      return;
+    }
+    setRevokingInviteId(inv.id);
+    setInviteListNotice("");
+    try {
+      const res = await fetch(`/api/invites/${inv.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "撤销失败");
+      setPendingInvites((prev) => prev.filter((item) => item.id !== inv.id));
+      setInviteListNotice(`已撤销 ${inv.email} 的待激活邀请。`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "撤销失败");
+    } finally {
+      setRevokingInviteId(null);
     }
   }
 
@@ -481,10 +575,13 @@ export function MembersManager({
       alert(data.error || "生成邀请链接失败");
       return;
     }
+    await refreshPendingInvites();
     setInviteLink(data.inviteUrl);
     setInviteMailNotice(
       data.mailSent
-        ? `已自动发送邀请邮件至 ${targetEmail.trim()}`
+        ? `已自动${data.resent ? "重发" : "发送"}邀请邮件至 ${targetEmail.trim()}${
+            data.resent ? "（复用原有效链接并续期 7 天）" : ""
+          }`
         : data.mailSkipped
           ? "（未配置 SMTP，请复制下方链接发给对方）"
           : `（邮件发送失败：${data.mailError}，请复制下方链接发给对方）`
@@ -682,9 +779,16 @@ export function MembersManager({
           <div className="space-y-2 border border-paper-border bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <p className="font-semibold text-ink">
-                处理完成：共 {batchSummary.total} 条 · 成功生成 {batchSummary.created} 条
-                {batchSummary.mailSent > 0 ? `（已发邮件 ${batchSummary.mailSent} 封）` : ""}
-                {batchSummary.skipped > 0 ? ` · 跳过已注册 ${batchSummary.skipped} 条` : ""}
+                处理完成：共 {batchSummary.total} 条
+                {batchSummary.created > 0 ? ` · 首次邀请 ${batchSummary.created} 条` : ""}
+                {(batchSummary.resent || 0) > 0
+                  ? ` · 重发提醒 ${batchSummary.resent} 条`
+                  : ""}
+                {batchSummary.mailSent > 0 ? `（共发信 ${batchSummary.mailSent} 封）` : ""}
+                {(batchSummary.cooldown || 0) > 0
+                  ? ` · 冷却跳过 ${batchSummary.cooldown} 条`
+                  : ""}
+                {batchSummary.skipped > 0 ? ` · 已注册跳过 ${batchSummary.skipped} 条` : ""}
                 {batchSummary.invalid > 0 ? ` · 格式无效 ${batchSummary.invalid} 条` : ""}
               </p>
               {batchResults.some((r) => r.inviteUrl) && (
@@ -714,20 +818,31 @@ export function MembersManager({
                   <div className="min-w-0">
                     <span className="font-mono font-medium text-ink">{r.email}</span>
                     {r.name && <span className="ml-1.5 text-ink-muted">({r.name})</span>}
-                    {r.status === "created" ? (
-                      r.mailSent ? (
-                        <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">
-                          邮件已发送
-                        </span>
-                      ) : r.mailSkipped ? (
-                        <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800">
-                          已生成链接（未配SMTP）
-                        </span>
-                      ) : (
-                        <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] text-rose-700">
-                          发信失败：{r.mailError}
-                        </span>
-                      )
+                    {r.status === "created" || r.status === "resent" ? (
+                      <>
+                        {r.status === "resent" && (
+                          <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
+                            未注册重发（原链接有效）
+                          </span>
+                        )}
+                        {r.mailSent ? (
+                          <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">
+                            {r.status === "resent" ? "提醒邮件已重发" : "邮件已发送"}
+                          </span>
+                        ) : r.mailSkipped ? (
+                          <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800">
+                            已生成链接（未配SMTP）
+                          </span>
+                        ) : (
+                          <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] text-rose-700">
+                            发信失败：{r.mailError}
+                          </span>
+                        )}
+                      </>
+                    ) : r.status === "cooldown" ? (
+                      <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800">
+                        {r.reason}
+                      </span>
                     ) : (
                       <span className="ml-2 rounded bg-paper-subtle px-1.5 py-0.5 text-[11px] text-ink-subtle">
                         {r.reason}
@@ -750,6 +865,111 @@ export function MembersManager({
           </div>
         )}
       </form>
+
+      {/* Pending Unactivated Invites Panel */}
+      <section className="space-y-3 border border-paper-border bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <Clock className="h-4 w-4 text-gold-600" />
+              待激活邀请列表（未注册 · {pendingInvites.length} 人）
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-subtle">
+              仅列出尚未完成注册的邀请记录（已注册成员自动移出）。重发未过期邀请会复用原链接并续期 7 天，避免同学点开旧邮件失效（60 秒内防误触冷却）。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={refreshPendingInvites}
+            className="inline-flex items-center gap-1 rounded border border-paper-border bg-paper/40 px-2.5 py-1 text-xs text-ink-muted hover:bg-white hover:text-brand-700"
+          >
+            <RefreshCw className="h-3 w-3" />
+            刷新状态
+          </button>
+        </div>
+
+        {inviteListNotice && (
+          <p className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            {inviteListNotice}
+          </p>
+        )}
+
+        {pendingInvites.length === 0 ? (
+          <p className="rounded border border-dashed border-paper-border bg-paper/30 px-4 py-4 text-xs text-ink-subtle">
+            当前没有待激活的邀请记录，所有受邀成员均已完成注册或暂无发出邀请。
+          </p>
+        ) : (
+          <div className="divide-y divide-paper-border border border-paper-border">
+            {pendingInvites.map((inv) => {
+              const expired = new Date(inv.expiresAt).getTime() <= Date.now();
+              return (
+                <div
+                  key={inv.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-ink">{inv.email}</span>
+                      {inv.memberName && (
+                        <span className="rounded bg-paper px-1.5 py-0.5 text-[11px] text-ink-muted">
+                          关联档案：{inv.memberName}
+                        </span>
+                      )}
+                      {inv.role === "ADMIN" && (
+                        <span className="rounded border border-gold-200 bg-gold-50 px-1.5 py-0.5 text-[11px] font-medium text-gold-700">
+                          管理员邀请
+                        </span>
+                      )}
+                      {expired ? (
+                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
+                          已过期（重发将生成新链接）
+                        </span>
+                      ) : (
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">
+                          待激活
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-ink-subtle">
+                      已发 {inv.sentCount} 次 · 最近发送：{formatDateTimeCN(inv.lastSentAt)} · 截止：
+                      {formatDateTimeCN(inv.expiresAt)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={resendingInviteId === inv.id}
+                      onClick={() => handleResendPendingInvite(inv)}
+                      className="inline-flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-medium text-brand-700 hover:bg-brand-100 disabled:opacity-50"
+                    >
+                      <Send className="h-3 w-3" />
+                      {resendingInviteId === inv.id ? "发送中..." : "重发邮件"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(inv.inviteUrl, `已复制 ${inv.email} 的激活链接`)}
+                      className="inline-flex items-center gap-1 rounded border border-paper-border bg-white px-2.5 py-1 text-[11px] text-ink-muted hover:text-brand-700"
+                    >
+                      <Copy className="h-3 w-3" />
+                      复制链接
+                    </button>
+                    <button
+                      type="button"
+                      disabled={revokingInviteId === inv.id}
+                      onClick={() => handleRevokePendingInvite(inv)}
+                      className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      title="撤销邀请"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      撤销
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Add Member Form */}
       <form

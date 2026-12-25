@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { NEWS_CATEGORY_LABEL } from "@/lib/constants";
+import { sanitizeNewsHtml } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function NewsDetailPage({
 
         <div
           className="prose prose-stone mt-8 max-w-none prose-headings:font-bold prose-headings:text-ink prose-p:leading-7 prose-p:text-ink-muted prose-a:text-brand-700 prose-strong:text-ink"
-          dangerouslySetInnerHTML={{ __html: item.contentHtml }}
+          dangerouslySetInnerHTML={{ __html: sanitizeNewsHtml(item.contentHtml) }}
         />
       </article>
     </div>

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashCredentialPassword } from "@/lib/password";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const ConfirmResetSchema = z.object({
   token: z.string().min(10, "重置链接无效"),
@@ -10,6 +11,15 @@ const ConfirmResetSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`pwd-reset:${ip}`, 10, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `请求过于频繁，请 ${rl.retryAfterSec} 秒后再试。` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   const parsed = ConfirmResetSchema.safeParse(await req.json());
   if (!parsed.success) {
     return NextResponse.json(

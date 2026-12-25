@@ -13,7 +13,9 @@ export default async function AdminMembersPage() {
     redirect("/admin");
   }
 
-  const [setting, members, smtpCfg] = await Promise.all([
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+
+  const [setting, members, smtpCfg, unusedInvites, allUsers] = await Promise.all([
     prisma.labSetting.findUnique({
       where: { id: "default" },
       select: { memberGradeOrder: true },
@@ -25,13 +27,37 @@ export default async function AdminMembersPage() {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     getEffectiveSmtpConfig(),
+    prisma.inviteToken.findMany({
+      where: { usedAt: null },
+      include: { member: { select: { id: true, name: true } } },
+      orderBy: [{ lastSentAt: "desc" }, { createdAt: "desc" }],
+      take: 100,
+    }),
+    prisma.user.findMany({ select: { email: true } }),
   ]);
+
+  const registeredEmails = new Set(allUsers.map((u) => u.email.trim().toLowerCase()));
+  const pendingInvites = unusedInvites
+    .filter((inv) => !registeredEmails.has(inv.email.trim().toLowerCase()))
+    .map((inv) => ({
+      id: inv.id,
+      email: inv.email,
+      role: inv.role,
+      memberId: inv.memberId,
+      memberName: inv.member?.name ?? null,
+      inviteUrl: `${baseUrl}/invite/${inv.token}`,
+      expiresAt: inv.expiresAt.toISOString(),
+      lastSentAt: inv.lastSentAt.toISOString(),
+      sentCount: inv.sentCount,
+      createdAt: inv.createdAt.toISOString(),
+    }));
 
   return (
     <MembersManager
       currentUserId={actor.id}
       smtpConfigured={Boolean(smtpCfg)}
       initialGradeOrder={normalizeGradeOrder(setting?.memberGradeOrder)}
+      initialPendingInvites={pendingInvites}
       initialMembers={members.map((m) => ({
         id: m.id,
         slug: m.slug,

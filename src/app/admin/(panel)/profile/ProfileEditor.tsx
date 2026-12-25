@@ -34,7 +34,13 @@ interface EditableMember {
   isVisible: boolean;
 }
 
-export function ProfileEditor({ member }: { member: EditableMember }) {
+export function ProfileEditor({
+  member,
+  isAdmin,
+}: {
+  member: EditableMember;
+  isAdmin: boolean;
+}) {
   const router = useRouter();
   const [form, setForm] = useState(member);
   const [completed, setCompleted] = useState(member.profileCompleted);
@@ -228,11 +234,13 @@ export function ProfileEditor({ member }: { member: EditableMember }) {
             onChange={(e) => setForm({ ...form, category: e.target.value as MemberCategory })}
             className="mt-1 w-full rounded border border-paper-border bg-paper/30 px-3 py-2 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
           >
-            {Object.entries(MEMBER_CATEGORY_LABEL).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(MEMBER_CATEGORY_LABEL)
+              .filter(([k]) => isAdmin || member.category === "FACULTY" || k !== "FACULTY")
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
 

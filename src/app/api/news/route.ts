@@ -9,11 +9,16 @@ import {
 } from "@/lib/permissions";
 import { makeSlug } from "@/lib/slug";
 import { sanitizeNewsHtml } from "@/lib/sanitize";
+import { isSafeImageUrlOrEmpty } from "@/lib/url-safety";
 
 const NewsCreateSchema = z.object({
   title: z.string().min(2, "新闻标题不能为空"),
   summary: z.string().optional().nullable(),
-  coverUrl: z.string().optional().nullable(),
+  coverUrl: z
+    .string()
+    .refine((v) => isSafeImageUrlOrEmpty(v), "封面图片地址无效")
+    .optional()
+    .nullable(),
   contentJson: z.any().optional().nullable(),
   contentHtml: z.string().default(""),
   category: z.enum(["NEWS", "AWARD", "RECRUITMENT", "EVENT"]).default("NEWS"),

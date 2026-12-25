@@ -6,6 +6,25 @@ import { auth } from "@/lib/auth";
 import { getCurrentActor, isAdmin } from "@/lib/permissions";
 import { makeSlug } from "@/lib/slug";
 import { parseGradeYearFromText } from "@/lib/member-sort";
+import {
+  isSafeExternalUrlOrEmpty,
+  isSafeLocalUploadPathOrEmpty,
+} from "@/lib/url-safety";
+
+const SafeExternalUrlSchema = z
+  .string()
+  .refine((v) => isSafeExternalUrlOrEmpty(v), "链接必须以 http:// 或 https:// 开头")
+  .optional()
+  .nullable();
+
+const SafeAvatarPathSchema = z
+  .string()
+  .refine(
+    (v) => isSafeLocalUploadPathOrEmpty(v, ["avatars"]),
+    "头像路径无效，请通过本站上传功能上传图片"
+  )
+  .optional()
+  .nullable();
 
 const OptionalYearSchema = z
   .preprocess((v) => {
@@ -28,12 +47,12 @@ const MemberCreateSchema = z.object({
   destination: z.string().optional().nullable(),
   researchAreas: z.array(z.string()).default([]),
   email: z.string().email().optional().nullable().or(z.literal("")),
-  homepage: z.string().optional().nullable(),
-  googleScholar: z.string().optional().nullable(),
-  github: z.string().optional().nullable(),
+  homepage: SafeExternalUrlSchema,
+  googleScholar: SafeExternalUrlSchema,
+  github: SafeExternalUrlSchema,
   orcid: z.string().optional().nullable(),
-  avatarUrl: z.string().optional().nullable(),
-  avatarCutoutUrl: z.string().optional().nullable(),
+  avatarUrl: SafeAvatarPathSchema,
+  avatarCutoutUrl: SafeAvatarPathSchema,
   showInHero: z.boolean().default(true),
   bio: z.string().optional().nullable(),
   sortOrder: z.coerce.number().int().optional(),

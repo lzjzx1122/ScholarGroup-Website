@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { VENUE_TYPE_LABEL } from "@/lib/constants";
 import { generateBibtex } from "@/lib/bibtex";
 import { getDisplayVenue } from "@/lib/venue";
+import { sanitizeExternalUrl } from "@/lib/url-safety";
 import { BibtexButton } from "@/components/BibtexButton";
 
 export const dynamic = "force-dynamic";
@@ -306,9 +307,9 @@ export default async function PublicationsPage({
                           <FileText className="h-3 w-3" />
                           {pub.pdfPath ? "在线预览 PDF" : "论文详情"}
                         </Link>
-                        {pub.codeUrl && (
+                        {sanitizeExternalUrl(pub.codeUrl) && (
                           <a
-                            href={pub.codeUrl}
+                            href={sanitizeExternalUrl(pub.codeUrl)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 rounded border border-paper-border bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700"
@@ -317,9 +318,9 @@ export default async function PublicationsPage({
                             Code
                           </a>
                         )}
-                        {pub.projectUrl && (
+                        {sanitizeExternalUrl(pub.projectUrl) && (
                           <a
-                            href={pub.projectUrl}
+                            href={sanitizeExternalUrl(pub.projectUrl)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 rounded border border-paper-border bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-ink-muted transition hover:border-brand-600/40 hover:text-brand-700"
